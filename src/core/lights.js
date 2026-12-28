@@ -2,7 +2,7 @@
 // world grid. Static spot lights get a baked slot in a shadow atlas (scene never moves).
 import * as THREE from 'three';
 
-export const WORLD = { x0: -136, z0: -400, w: 200, d: 512, cell: 4 };
+export const WORLD = { x0: -136, z0: -400, w: 200, d: 552, cell: 4 };
 const GX = WORLD.w / WORLD.cell, GZ = WORLD.d / WORLD.cell;
 const MAXL = 512, SURF = 15, VOL = 8, TEX = 8;
 const ATLAS = 4096, TILES = 8;

@@ -6,7 +6,7 @@ import { Mirror } from './core/mirror.js';
 import { Fixtures } from './core/kit.js';
 import { makeGobos } from './core/glow.js';
 import { Player, PACES } from './core/player.js';
-import { Sound } from './core/audio.js';
+import { Sound, BEAT } from './core/audio.js';
 import { V, clamp, lerp } from './core/util.js';
 import { Path, SHIFT } from './world/path.js';
 import { World, POND } from './world/terrain.js';
@@ -23,11 +23,12 @@ import liquid from './installations/liquid.js';
 import palmhouse from './installations/palmhouse.js';
 import hollow from './installations/hollow.js';
 import rabbithole from './installations/rabbithole.js';
+import delivery from './installations/delivery.js';
 
 // To add an installation: write a module like these, give it a stretch of path, list it here in walking order.
 // later(x) is for the ones past the stretch that was added in the middle: they count metres from SHIFT.
 const later = (i) => ({ ...i, s: i.s + SHIFT, shift: SHIFT });
-const TRAIL = [entrance, cathedral, grove, field, cyanotype, loom, fire, hollow, rabbithole, later(murmuration), later(liquid), later(palmhouse)], KEYS = '1234567890-=';
+const TRAIL = [entrance, cathedral, grove, field, cyanotype, loom, fire, hollow, rabbithole, delivery, later(murmuration), later(liquid), later(palmhouse)], KEYS = '1234567890-=<';
 
 const Q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s), canvas = $('#c'), go = $('#go');
 const pause = (t) => new Promise(r => { if (t) go.textContent = t; setTimeout(r, 0); });
@@ -44,7 +45,7 @@ async function loadTex() {
 const tex = await loadTex();
 const path = new Path(), world = new World(path), lights = new LightSystem(), forest = new Forest(scene, tex), fixtures = new Fixtures();
 const mPath = new Mirror(0), mPond = new Mirror(POND.y); makeGobos();
-const ctx = { scene, path, world, lights, forest, fixtures, tex, tick: [], near: [], clear: [], BGU, renderer, viewer: { s: 0, pos: V(0, 0, 0) }, cue: (n) => { ctx.onCue?.(n); } };
+const ctx = { scene, path, world, lights, forest, fixtures, tex, tick: [], near: [], clear: [], BGU, renderer, viewer: { s: 0, pos: V(0, 0, 0), beat: 0 }, cue: (n) => { ctx.onCue?.(n); } };
 const local = (i) => { if (!i.shift) return ctx; const p = path.from(i.shift); return { ...ctx, path: p, world: Object.assign(Object.create(world), { path: p }) }; };
 for (const i of TRAIL) i.reserve(local(i));
 const groups = []; for (const i of TRAIL) { await pause(`Rigging ${i.name}…`); const g = new THREE.Group(); scene.add(g); groups.push([g, i]); i.build({ ...local(i), scene: g }); }
@@ -59,12 +60,12 @@ function resize() {
 player.goto(+(Q.get('s') || 0), +(Q.get('o') || 0));
 
 // the eye adapts a little between bright and dim stretches
-const EXP = [[0, 1], [36, .95], [56, .8], [78, 1.1], [116, 1.2], [150, 1.05], [180, 1.15], [205, .9], [234, 1.1], [246, 1.3], [270, 1.25], [284, 1.05], [320, 1.05], ...[[236, 1.25], [264, 1.2], [300, 1.1], [360, 1]].map(([s, e]) => [s + SHIFT, e])];
+const EXP = [[0, 1], [36, .95], [56, .8], [78, 1.1], [116, 1.2], [150, 1.05], [180, 1.15], [205, .9], [234, 1.1], [246, 1.3], [270, 1.25], [284, 1.05], [320, 1.05], [336, .95], [358, .95], ...[[236, 1.25], [264, 1.2], [300, 1.1], [360, 1]].map(([s, e]) => [s + SHIFT, e])];
 const expAt = (s) => { let i = 0; while (i < EXP.length - 2 && EXP[i + 1][0] < s) i++; return lerp(EXP[i][1], EXP[i + 1][1], clamp((s - EXP[i][0]) / (EXP[i + 1][0] - EXP[i][0]))); };
-let time = +(Q.get('t') || 0), exposure = expAt(player.s);
+let sound = null, time = +(Q.get('t') || 0), exposure = expAt(player.s);
 const yc = V(0, 0, 0), fwd = V(0, 0, 0);
 function frame(dt) {
-  time += dt; lightUniforms.uTime.value = time; ctx.viewer.s = player.s; ctx.viewer.pos.copy(camera.position); for (const f of ctx.tick) f(time, dt);
+  time += dt; lightUniforms.uTime.value = time; ctx.viewer.s = player.s; ctx.viewer.pos.copy(camera.position); ctx.viewer.beat = sound?.beat() ?? time / BEAT; for (const f of ctx.tick) f(time, dt);
   if (dt) player.update(dt); const cp = camera.position; lights.update(time, cp); fixtures.update(); for (const f of ctx.near) f(cp); world.grassU.uCamP.value.copy(cp);
   lightUniforms.uPx.value = H / (2 * Math.tan(camera.fov * Math.PI / 360)); exposure += (expAt(player.s) - exposure) * (dt ? 1 - Math.exp(-dt) : 1); post.mOut.uniforms.uExp.value = exposure * +(Q.get('exp') || 1.15);
   renderer.info.reset(); for (const [g, i] of groups) g.visible = i.name === palmhouse.name ? player.s > i.s - 246 : player.s > i.s - 95 && player.s < i.s + 120;
@@ -75,11 +76,11 @@ function frame(dt) {
 await pause('Letting your eyes adjust…'); forest.lod(V(0, 1e4, 0)); for (const it of forest.items) { for (const m of it.near) m.visible = true; for (const m of it.far) m.visible = false; } lights.bakeShadows(renderer, scene); for (const it of forest.items) for (const m of it.cast) m.visible = false;
 frame(0); go.textContent = 'Click to walk in';
 
-let sound = null, muted = false, hintT = 0; const ui = $('#ui'), hint = $('#hint'); const say = (t, ms = 2600) => { hint.textContent = t; hint.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { hint.style.opacity = 0; }, ms); };
-function start() { player.active = true; ui.classList.add('off'); try { canvas.requestPointerLock?.()?.catch?.(() => say('Hold the mouse button and drag to look around')); } catch { /* drag to look instead */ } if (!sound) { try { sound = new Sound(new AudioContext()); ctx.onCue = (n) => { if (player.active) sound.cue(n, muted); }; player.onStep = (g, r) => { if (!muted) sound.step(g, r); }; } catch (e) { console.warn(e); } } sound?.c.resume(); }
+let muted = false, hintT = 0; const ui = $('#ui'), hint = $('#hint'); const say = (t, ms = 2600) => { hint.textContent = t; hint.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { hint.style.opacity = 0; }, ms); };
+function start() { player.active = true; ui.classList.add('off'); try { canvas.requestPointerLock?.()?.catch?.(() => say('Hold the mouse button and drag to look around')); } catch { /* drag to look instead */ } if (!sound) { try { sound = new Sound(new AudioContext()); ctx.onCue = (n) => { if (player.active) sound.cue(n, muted); }; } catch (e) { console.warn(e); } } sound?.c.resume(); }
 ui.addEventListener('click', start); canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) start(); });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && player.active) { player.active = false; ui.classList.remove('off'); go.textContent = 'Click to carry on'; sound?.c.suspend(); } });
-addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey) return; const n = KEYS.indexOf({ Minus: '-', Equal: '=' }[e.code] || (/^Digit\d$/.test(e.code) ? e.code[5] : '?')); if (TRAIL[n]) { player.goto(TRAIL[n].s); say(TRAIL[n].name); } if (e.code === 'KeyR') setPace((player.pace + 1) % PACES.length); if (e.code === 'KeyM') { muted = !muted; say(muted ? 'Sound off' : 'Sound on'); } if (e.code === 'KeyF') { const f = $('#fps'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; } if (e.code === 'Enter' && !player.active) start(); });
+addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey) return; const n = KEYS.indexOf({ Minus: '-', Equal: '=', Backspace: '<' }[e.code] || (/^Digit\d$/.test(e.code) ? e.code[5] : '?')); if (TRAIL[n]) { player.goto(TRAIL[n].s); say(TRAIL[n].name); } if (e.code === 'KeyR') setPace((player.pace + 1) % PACES.length); if (e.code === 'KeyM') { muted = !muted; say(muted ? 'Sound off' : 'Sound on'); } if (e.code === 'KeyF') { const f = $('#fps'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; } if (e.code === 'Enter' && !player.active) start(); });
 
 function setPace(i) { player.pace = i; say(`Pace: ${PACES[i][0]}`, 1600); try { localStorage.pace = i; } catch { /* private window */ } }
 addEventListener('wheel', (e) => { if (!player.active || Math.abs(e.deltaY) < 4 || performance.now() < wheelT) return; wheelT = performance.now() + 350; const i = clamp(player.pace + (e.deltaY < 0 ? 1 : -1), 0, PACES.length - 1); if (i !== player.pace) setPace(i); }, { passive: true }); let wheelT = 0;
@@ -92,6 +93,6 @@ function loop(now) {
   if (!end && player.s > path.length - 8) { end = true; say('End of the trail. Press 1 to go round again.', 6000); }
 }
 requestAnimationFrame(loop);
-window.__walk = { THREE, scene, camera, renderer, player, lights, world, path, forest, post, frame, get time() { return time; }, set time(t) { time = t; }, get fps() { return 1000 / avg; }, resize,
+window.__walk = { viewer: ctx.viewer, get sound() { return sound; }, THREE, scene, camera, renderer, player, lights, world, path, forest, post, frame, get time() { return time; }, set time(t) { time = t; }, get fps() { return 1000 / avg; }, resize,
   shot(s, o = 0, yaw = 0, pitch = .05, t = time, fov = 66, y = null) { player.goto(s, o); player.yaw = player.sy = player.yaw + yaw; player.pitch = player.sp = pitch; player.fov = fov; player.zoom = 0; player.apply(0); if (y !== null) { camera.position.y = y; camera.updateMatrixWorld(); } time = t; exposure = expAt(s); frame(0); } };
 document.body.dataset.ready = '1';

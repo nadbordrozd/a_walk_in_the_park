@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { WORLD, lit, LAYER, lightUniforms } from '../core/lights.js';
 import { clamp, smooth, fbm, noise2, rng, V, GLSL_NOISE } from '../core/util.js';
-const FW = 1000, FH = 2560; // 0.2 m texels
+const FW = 1000, FH = 2760; // 0.2 m texels
 export const POND = { x: -45, z: -301, rx: 50, rz: 18.5, y: -.42 };
 const pondD = (x, z) => { const a = Math.atan2((z - POND.z) / POND.rz, (x - POND.x) / POND.rx), k = 1 + .05 * Math.sin(a * 3 + 1) + .03 * Math.sin(a * 5); const r = Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) / k; return (r - 1) * POND.rz; };
 
@@ -32,7 +32,7 @@ export class World {
   build(scene, tex, mirrorPath, mirrorPond) {
     const h = new Uint16Array(this.F.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(this.F[i]);
     const ft = new THREE.DataTexture(h, FW, FH, THREE.RGBAFormat, THREE.HalfFloatType); ft.minFilter = ft.magFilter = THREE.LinearFilter; ft.needsUpdate = true; this.fieldTex = ft; this.fieldU = { uField: { value: ft } };
-    const nx = 250, nz = 640, g = new THREE.PlaneGeometry(WORLD.w, WORLD.d, nx, nz); g.rotateX(-Math.PI / 2); g.translate(WORLD.x0 + WORLD.w / 2, 0, WORLD.z0 + WORLD.d / 2);
+    const nx = 250, nz = 690, g = new THREE.PlaneGeometry(WORLD.w, WORLD.d, nx, nz); g.rotateX(-Math.PI / 2); g.translate(WORLD.x0 + WORLD.w / 2, 0, WORLD.z0 + WORLD.d / 2);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, this.height(p.getX(i), p.getZ(i)) - (this.sdf(p.getX(i), p.getZ(i)) < .9 ? 0 : .0)); g.computeVertexNormals();
     const m = lit(new THREE.MeshStandardMaterial({ roughness: 1 }), (s) => {
       Object.assign(s.uniforms, this.fieldU, mirrorPath.uniforms, { tAD: { value: tex.asphalt_d }, tAN: { value: tex.asphalt_n }, tGD: { value: tex.grass_d }, tGN: { value: tex.grass_n }, tLD: { value: tex.leaves_d }, tLN: { value: tex.leaves_n } });

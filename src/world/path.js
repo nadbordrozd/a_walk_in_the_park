@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { V, smooth } from '../core/util.js';
 // The trail grew in the middle: FIRST was slid back by MOVE to make room for ADDED, and LAST stayed where the pond and Palm House are.
 // Everything on LAST keeps its original numbering, counted from SHIFT metres further on (see Path.from).
-const FIRST = [[0, 8], [0, -14], [1, -34], [5, -55], [10, -74], [9, -95], [-2, -115], [-16, -130], [-26, -148], [-24, -170], [-12, -188], [4, -200]], MOVE = [-52, 78];
-const ADDED = [[-38, -137], [-33, -152], [-25, -166], [-12, -178], [-4, -190]], LAST = [[4, -200], [14, -218], [12, -240], [-2, -256], [-20, -266], [-41, -272], [-64, -274]];
+const FIRST = [[0, 8], [0, -14], [1, -34], [5, -55], [10, -74], [9, -95], [-2, -115], [-16, -130], [-26, -148], [-24, -170], [-12, -188], [4, -200]], MOVE = [-66, 112];
+const ADDED = [[-52, -103], [-47, -118], [-39, -132], [-26, -144], [-18, -156], [-10, -166], [-4, -181]], LAST = [[4, -200], [14, -218], [12, -240], [-2, -256], [-20, -266], [-41, -272], [-64, -274]];
 const PTS = [...FIRST.map(([x, z]) => [x + MOVE[0], z + MOVE[1]]), ...ADDED, ...LAST];
 const curve = (P) => { const c = new THREE.CatmullRomCurve3(P.map(p => V(p[0], 0, p[1])), false, 'centripetal'); c.arcLengthDivisions = 2000; return c; };
 export const SHIFT = curve(PTS).getLength() - curve([...FIRST, ...LAST.slice(1)]).getLength();
