@@ -1,0 +1,7 @@
+// node tools/film.mjs from speed secs every [yaw] [name] : walks forward in simulated time and saves a frame every so often -> shots/name_0.jpg ... Needs the shoot.mjs browser.
+import { chromium } from 'playwright';
+const [from, speed, secs, every, yaw = 0, name = 'film'] = process.argv.slice(2), b = await chromium.connectOverCDP(`http://127.0.0.1:${process.env.PORT || 9333}`), p = await b.newPage({ viewport: { width: 1000, height: 625 } }), errs = new Set(); p.on('pageerror', e => errs.add(e.stack.slice(0, 400)));
+await p.goto('http://127.0.0.1:5199/?manual&keep&scale=1'); await Promise.race([p.waitForFunction(() => document.body.dataset.ready, null, { timeout: 45000 }), new Promise((_, no) => p.once('pageerror', no))]); await p.addStyleTag({ content: '#ui{display:none}' }); let n = 0, s = +from;
+await p.evaluate(([s, y]) => { __walk.shot(s, 0, y, .08, 20); }, [s, +yaw]);
+for (let t = 0; t < +secs; t += +every) { await p.screenshot({ path: `shots/${name}_${n++}.jpg`, quality: 85, type: 'jpeg' }); s = await p.evaluate(([s, v, d, y]) => { const w = __walk, k = Math.round(d * 30); for (let i = 0; i < k; i++) { s += v / 30; w.player.goto(s); w.player.yaw = w.player.sy = w.player.yaw + y; w.player.pitch = w.player.sp = .1; w.player.apply(0); w.frame(1 / 30); } return s; }, [s, +speed, +every, +yaw]); }
+for (const e of errs) console.log('ERR', e); console.log('frames', n, 'end', s); await p.close(); process.exit(0);

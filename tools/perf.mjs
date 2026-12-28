@@ -1,0 +1,12 @@
+// node tools/perf.mjs s1 s2 ... : GPU cost per feature (needs shoot.mjs browser running)
+import { chromium } from 'playwright';
+const b = await chromium.connectOverCDP(`http://127.0.0.1:${process.env.PORT || 9333}`), p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+await p.goto(`http://127.0.0.1:5199/?manual&keep&scale=${process.env.SCALE || 1.25}`); await p.waitForFunction(() => document.body.dataset.ready, null, { timeout: 45000 });
+for (const s of process.argv.slice(2)) console.log(s, await p.evaluate((s) => { const w = __walk, g = w.renderer.getContext(), px = new Uint8Array(4); w.shot(s, 0, 0, .05, 10);
+  const T = () => { for (let i = 0; i < 3; i++) w.frame(0); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); const a = performance.now(); for (let i = 0; i < 10; i++) { w.frame(0); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); } return +((performance.now() - a) / 10).toFixed(1); };
+  const o = { all: T() }, P = w.post, pass = P.pass.bind(P); let a = performance.now(); for (let i = 0; i < 10; i++) w.lights.update(1, w.camera.position); o.cpuLights = +((performance.now() - a) / 10).toFixed(2);
+  P.pass = (m, r) => { if (m !== P.mVol && m !== P.mSum && m !== P.mSum2) pass(m, r); }; o.noVol = T(); P.pass = (m, r) => { if (m === P.mOut) pass(m, r); }; o.noPost = T(); P.pass = pass;
+  const F = w.forest, gw = w.renderer.render.bind(w.renderer); w.renderer.render = (sc, c) => { if (sc === w.scene && c !== w.camera) return; gw(sc, c); }; o.noMirror = T(); w.renderer.render = (sc, c) => { if (sc === w.scene) return; gw(sc, c); }; o.onlyPost = T(); w.renderer.render = gw; P.main.samples = 0; P.main.dispose(); o.noMSAA = T(); P.main.samples = 4; P.main.dispose(); a = performance.now(); for (let i = 0; i < 10; i++) w.frame(0); o.cpuFrame = +((performance.now() - a) / 10).toFixed(1); T();
+  const vis = (f, n) => { const h = []; w.scene.traverse(x => { if (x.visible && f(x)) { h.push(x); } }); const l = h.map(x => x.layers.mask); h.forEach(x => x.layers.mask = 0); o[n] = T(); h.forEach((x, i) => x.layers.mask = l[i]); };
+  vis(x => x.isMesh && x.geometry.attributes.aG, 'noGrass'); vis(x => x.isMesh && x.geometry.attributes.position.count > 1e5 && !x.geometry.attributes.aR, 'noGround'); vis(x => x.isMesh && x.geometry.attributes.aP, 'noBulbs'); vis(x => x.isMesh && x.geometry.attributes.aR, 'noCablesTrees'); return JSON.stringify(o); }, +s));
+await p.close(); process.exit(0);

@@ -1,0 +1,23 @@
+// Invented: two thousand hanging points of light; a flock of starlings flies through them.
+import * as THREE from 'three';
+import { Batch, Cables, Bulbs, MAT, clutter, xf, plaque, distro } from '../core/kit.js';
+import { V, rng, smooth } from '../core/util.js';
+const S0 = 238, S1 = 262;
+export default {
+  name: 'Murmuration', s: 234,
+  reserve: (c) => { for (let s = S0 - 1; s < S1 + 2; s += 3) for (const o of [-4, 0, 4]) { const p = c.path.off(s, o); c.clear.push({ x: p.x, z: p.z, r: 5 }); } },
+  build(ctx) {
+    const { scene, path, world, lights } = ctx, b = new Batch(), w = new Cables(), R = rng(71), poles = {}, socks = [], N = 6, B = Array.from({ length: N }, () => new THREE.Vector4(0, 0, 0, 1)), H = 7.6;
+    for (let i = 0; i <= 3; i++) for (const sd of [-1, 1]) { const s = S0 + i * 8, p = path.off(s, sd * 6.2), y = world.height(p.x, p.z), top = V(p.x, H + .35, p.z), f = path.at(s); b.bar(MAT.black, V(p.x, y - .2, p.z), top, .075, 14, .055); b.box(MAT.black, p.x, y + .02, p.z, .5, .04, .5); b.add(MAT.steel, new THREE.TorusGeometry(.07, .012, 6, 14).rotateX(Math.PI / 2), top.clone().add(V(0, -.12, 0))); poles[i + ',' + sd] = top; world.colliders.push([p.x, p.z, .2]); for (const e of [-1, 1]) { const g = p.clone().addScaledVector(f.n, sd * 2.8).addScaledVector(f.t, e * 1.6); g.y = world.height(g.x, g.z); w.add([top.clone().add(V(0, -.12, 0)), g.clone().add(V(0, .3, 0))], .005, 0x8d9096); b.bar(MAT.steel, g.clone().add(V(0, -.05, 0)), g.clone().add(V(0, .34, 0)), .014, 6); w.add([g.clone().add(V(0, .3, 0)), g.clone().add(V(0, .62, 0)).lerp(top, .05)], .013, 0x4c4f55, 6); } }
+    const rail = (s, sd) => { const q = (s - S0) / 8, i = Math.min(2, Math.floor(q)), k = q - i; const a = poles[i + ',' + sd], c = poles[(i + 1) + ',' + sd], p = a.clone().lerp(c, k); p.y -= .12 + .3 * 4 * k * (1 - k); return p; };
+    for (const sd of [-1, 1]) { const pts = []; for (let i = 0; i <= 48; i++) pts.push(rail(S0 + i * .5, sd)); w.add(pts, .007, 0x8d9096, 5); }
+    const bl = new Bulbs(`uniform vec4 uB[${N}]; vec3 shade(vec3 c, vec4 d, vec3 p, float t){ float f = 0., h = 0.; for (int i = 0; i < ${N}; i++) { vec3 q = (p - uB[i].xyz) / vec3(uB[i].w * 1.25, uB[i].w * .62, uB[i].w * 1.25); float e = exp(-dot(q, q) * 1.5); f += e; h += e * float(i); }
+      float n = vn(p.xz * 1.3 + vec2(t * 1.3, -t * .9) + p.y) ; f *= smoothstep(.18, .62, n + f * .22); f = f * f / (.12 + f); float fl = .7 + .3 * sin(t * (7. + 9. * d.x) + d.x * 60.); vec3 k = mix(vec3(.2, .42, 1.), vec3(1., .57, .2), smoothstep(.12, .75, f)); return k * (f * fl * 1.5 + .0035); }`); bl.uniforms.uB = { value: B };
+    const white = new THREE.Color(1, 1, 1); for (let s = S0 + .4; s < S1 - .2; s += .62) { const a = rail(s, -1), c = rail(s, 1), sag = .35, cr = w.sag(a, c, sag, .0028, 0x8d9096, 20), n = 19; void cr; for (let k = 0; k < n; k++) { const t = (k + .5 + (R() - .5) * .3) / n, top = a.clone().lerp(c, t); top.y -= sag * 4 * t * (1 - t); const mid = Math.abs(t - .5) * 12.4, low = mid < 2.1 ? 2.75 : mid < 3 ? 2.2 : 1.1, len = top.y - low - R() * 1.1, end = top.clone().add(V(0, -len, 0)); w.add([top, end], .0011, 0x3a3a3c, 3); const m = Math.floor(len / .62); for (let q = 0; q <= m; q++) { const p = end.clone().add(V(0, q * .62 + R() * .12, 0)); if (p.y > top.y - .12) continue; bl.add(p, .0105, white, R()); socks.push(xf(p.clone().add(V(0, .017, 0)))); } } }
+    ctx.near.push(clutter(scene, new THREE.CylinderGeometry(.003, .0055, .02, 6), MAT.black, socks, 8, 260));
+    const ls = B.map(() => lights.add({ pos: path.off(250, 0, 4.5), color: 0xffc68a, intensity: 9, range: 10, halo: .1 })); for (const [s, o] of [[S0 + 1, 7.4], [S0 + 17, -7.4]]) { const p = path.off(s, o), so = distro(b, world, p.x, p.z, 2), q = poles[(s < S0 + 9 ? '0,1' : '2,-1')]; w.ground(world, so, V(q.x, world.height(q.x, q.z), q.z), .008); w.add([V(q.x + .08, .1, q.z), V(q.x + .07, H + .1, q.z)], .008); }
+    b.build(scene); w.build(scene); bl.build(scene, { gain: 85 });
+    plaque(ctx, 235.6, 1, 'Murmuration', 'LED on steel wire', 'Two and a half thousand still lights. Only the flock moves, and it never flies the same way twice.');
+    ctx.tick.push((t) => { const c = t * .2, lead = (q) => { const s = (S0 + S1) / 2 + 10.5 * Math.sin(q * 1.13) * Math.cos(q * .31), o = 4.6 * Math.sin(q * 1.87 + 1) , y = 4.7 + 1.45 * Math.sin(q * 2.3 + .4); return path.off(s, o, y); }; B.forEach((v, i) => { const p = lead(c - i * .13), br = .85 + .35 * Math.sin(t * .7 + i * 1.7); v.set(p.x + Math.sin(t * .9 + i * 2) * .7, p.y + Math.sin(t * 1.1 + i) * .35, p.z + Math.cos(t * .8 + i * 3) * .7, (2.6 - i * .2) * br); ls[i].pos.set(v.x, v.y, v.z); ls[i].intensity = 24 - i * 2.4; }); });
+  },
+};

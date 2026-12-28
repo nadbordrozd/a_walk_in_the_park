@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>A Walk in the Park</title>
+<style>
+html,body{margin:0;height:100%;background:#050506;overflow:hidden;color:#e9e2d2;font-family:Georgia,'Times New Roman',serif}
+canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:7vh 6vw;box-sizing:border-box;cursor:pointer;transition:opacity 1.2s;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.05) 60%)}
+#ui.off{opacity:0;pointer-events:none}
+h1{font-weight:400;font-size:clamp(38px,6vw,84px);margin:0 0 .15em;line-height:1}
+#ui p{margin:.2em 0;font-size:18px;line-height:1.55;max-width:36em;color:#cfc7b4}
+#go{margin-top:1.1em!important;color:#ffd79a!important;font-size:21px!important}
+#fps{position:fixed;right:12px;top:10px;font:12px ui-monospace,monospace;color:#9a9;display:none}
+#hint{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);opacity:0;transition:opacity 1s;font-size:17px;color:#d8d0bd;text-shadow:0 0 8px #000}
+</style></head><body><canvas id="c"></canvas>
+<div id="ui"><h1>A Walk in the Park</h1><p>Kew Gardens, a December evening after the last entry slot. You have the light trail to yourself.</p>
+<p>W A S D or arrow keys to walk, mouse to look, Shift to hurry, right mouse button or Z to lean in close. R or the mouse wheel changes your walking pace: stroll, brisk, jog, sprint. The number row, 1 to 9 then 0, - and =, jumps between installations. M mutes, Esc pauses.</p><p id="go">Lighting the lamps…</p></div><div id="hint"></div><div id="fps"></div>
+<script type="module" src="/src/main.js"></script></body></html>
